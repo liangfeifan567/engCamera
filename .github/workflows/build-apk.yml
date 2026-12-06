@@ -70,7 +70,7 @@ jobs:
           ./gradlew "assemble${{ github.event.inputs.variant || 'Debug' }}" --stacktrace
 
       - name: Upload APK
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: engCamera-${{ github.event.inputs.variant || 'Debug' }}-${{ github.run_number }}
           path: app/build/outputs/apk/**/*.apk
