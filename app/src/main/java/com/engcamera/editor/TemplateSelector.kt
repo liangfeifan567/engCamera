@@ -222,6 +222,7 @@ fun TemplateSelector(
                             TemplateCard(
                                 template = tpl,
                                 selected = tpl.id == state.templateId,
+                                dateOnly = state.style.dateOnly,
                                 onApply = {
                                     vm.applyTemplate(tpl.id)
                                     // 选中即自动返回编辑器（用户拍板 2026-10-16）
@@ -303,6 +304,7 @@ private const val Toast_SHORT = 0
 private fun TemplateCard(
     template: WatermarkTemplate,
     selected: Boolean,
+    dateOnly: Boolean,
     onApply: () -> Unit,
     onLongPress: () -> Unit,
 ) {
@@ -325,7 +327,7 @@ private fun TemplateCard(
                 .combinedClickable(onClick = onApply, onLongClick = onLongPress)
                 .padding(5.dp),
         ) {
-            TemplateThumb(template, Modifier.fillMaxSize(), state.style.dateOnly)
+            TemplateThumb(template, Modifier.fillMaxSize(), dateOnly)
             if (selected) {
                 Box(
                     Modifier
