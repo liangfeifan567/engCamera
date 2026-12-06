@@ -1176,10 +1176,13 @@ private fun EditFieldDialog(
                         followWeather = false
                     },
                     modifier = Modifier.focusRequester(valueFocus),
+                    // 「只显示日期」下时间自动取拍摄当天，禁用手动输入避免把预填时间定格成旧日期
+                    enabled = !(isDateTime && dateOnlyOn),
                     label = {
                         Text(
                             when {
                                 isCount -> I18n.t("数值（纯数字，每次拍照保存后自动 +1）")
+                                isDateTime && dateOnlyOn -> I18n.t("时间（只显示日期，自动跟随当天）")
                                 isDateTime -> I18n.t("时间（留空 = 拍照时自动填写当前时间）")
                                 isLocation -> I18n.t("位置（留空 = 拍照时自动定位）")
                                 isWeather -> I18n.t("天气（留空 = 拍照时自动获取）")
@@ -1194,8 +1197,10 @@ private fun EditFieldDialog(
                     },
                 )
                 if (isDateTime) {
-                    // 「只显示日期」开关：挂在时间字段编辑内（与天气 emoji/经纬度开关同款），即时生效；
-                    // 值仍按完整时间存储（含手动定格值），只在渲染显示层截断，关掉开关即可恢复时分秒
+                    // 「只显示日期」开关：挂在时间字段编辑内（与天气 emoji/经纬度开关同款），即时生效。
+                    // 该模式下时间始终取拍照/预览的当前时间，手动输入与定格值都不生效：
+                    // 否则预填的完整时间被定格后，日期会一直停在定格当天（用户反馈 2026-12-06）。
+                    // 关掉开关即恢复完整时间与原有定格值。
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1213,7 +1218,7 @@ private fun EditFieldDialog(
                         )
                     }
                     Text(
-                        I18n.t("开启后时间字段只显示日期，不显示时分秒；预览、成片、录像与手动填写同样生效"),
+                        I18n.t("开启后只显示日期，日期始终跟随拍摄当天；此模式下手动定格时间不生效"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1371,20 +1376,26 @@ private fun EditFieldDialog(
                 }
                 DialogActionText(I18n.t("取消"), onDismiss)
                 DialogActionText(I18n.t("确定")) {
-                    if (isDateTime && value.isNotBlank()) {
-                        saveAndBackAfterFreeze = false
-                        confirmTimeFreeze = true
-                    } else {
-                        onConfirm(label, value, isTitle)
+                    when {
+                        // 「只显示日期」下不允许定格预填时间（否则隔天日期不变）：
+                        // 直接清空手动值，让时间回到自动取当前时间
+                        isDateTime && dateOnlyOn -> onConfirm(label, "", isTitle)
+                        isDateTime && value.isNotBlank() -> {
+                            saveAndBackAfterFreeze = false
+                            confirmTimeFreeze = true
+                        }
+                        else -> onConfirm(label, value, isTitle)
                     }
                 }
                 // 确定并保存：保存字段后直接回相机拍照页，便于快速拍下一张
                 DialogActionText(I18n.t("确定并保存")) {
-                    if (isDateTime && value.isNotBlank()) {
-                        saveAndBackAfterFreeze = true
-                        confirmTimeFreeze = true
-                    } else {
-                        onConfirmAndSave(label, value, isTitle)
+                    when {
+                        isDateTime && dateOnlyOn -> onConfirmAndSave(label, "", isTitle)
+                        isDateTime && value.isNotBlank() -> {
+                            saveAndBackAfterFreeze = true
+                            confirmTimeFreeze = true
+                        }
+                        else -> onConfirmAndSave(label, value, isTitle)
                     }
                 }
             }

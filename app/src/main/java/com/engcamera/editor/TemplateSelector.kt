@@ -89,6 +89,17 @@ val SAMPLE_DYNAMIC = DynamicValues(
 )
 
 /**
+ * 「只显示日期」时缩略图也用当天日期：固定示例值 2026-10-12 会让缩略图看起来日期被冻结。
+ * 时间固定到当天 00:00:00，同一天内字符串不变（缓存键稳定），跨天自动换一天。
+ */
+private fun sampleDynamic(dateOnly: Boolean): DynamicValues =
+    if (!dateOnly) SAMPLE_DYNAMIC
+    else SAMPLE_DYNAMIC.copy(
+        time = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA)
+            .format(java.util.Date()) + " 00:00:00"
+    )
+
+/**
  * 水印模板选择器：屏幕居中面板，三列网格展示全部模板（原生 7 + 网页 3 + 用户导入）。
  * 点卡片即应用；长按用户导入的模板删除；头部可导入/导出 HTML 模板。
  */
@@ -314,7 +325,7 @@ private fun TemplateCard(
                 .combinedClickable(onClick = onApply, onLongClick = onLongPress)
                 .padding(5.dp),
         ) {
-            TemplateThumb(template, Modifier.fillMaxSize())
+            TemplateThumb(template, Modifier.fillMaxSize(), state.style.dateOnly)
             if (selected) {
                 Box(
                     Modifier
@@ -346,11 +357,12 @@ private fun TemplateCard(
 
 /** 模板缩略图：原生直接绘制；网页走 WebView 缓存（miss 时触发渲染，tick 回来重组） */
 @Composable
-private fun TemplateThumb(template: WatermarkTemplate, modifier: Modifier) {
+private fun TemplateThumb(template: WatermarkTemplate, modifier: Modifier, dateOnly: Boolean) {
     BoxWithConstraints(modifier) {
         val context = LocalContext.current
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.roundToInt().coerceAtLeast(1)
-        val fakeState = remember(template) {
+        // 「只显示日期」是全局开关，模板自带 style 不含用户设置；缩略图要跟着用当天日期
+        val fakeState = remember(template, dateOnly) {
             // 全量快照模板（导入的）：直接用快照状态（含字段值），缩略图=导出时的样子。
             // 不再强制 maxWidthRatio=1f：缩略图宽度占比须与实际设置一致（用户反馈 2026-10-14）
             template.snapshot ?: WatermarkState(
@@ -367,15 +379,16 @@ private fun TemplateThumb(template: WatermarkTemplate, modifier: Modifier) {
                         deletable = it.deletable,
                     )
                 },
-                style = template.style,
+                style = template.style.copy(dateOnly = dateOnly),
             )
         }
+        val sample = sampleDynamic(dateOnly)
         if (template.backend == TemplateBackend.WEB) {
             // 网页模板按成片参考宽渲染再等比缩放：用缩略图实际宽度会让
             // max-width 内容挤成窄竖条（用户反馈"预览宽度窄过了"）
             val webWidth = 1080
             val tick by WebTemplateRenderer.tick.collectAsState()
-            val key = WebTemplateRenderer.cacheKey(fakeState, template, SAMPLE_DYNAMIC, webWidth)
+            val key = WebTemplateRenderer.cacheKey(fakeState, template, sample, webWidth)
             // 内存缓存优先；miss 时先显磁盘缓存的上次渲染结果（秒开，避免选择器开一片空白），
             // 后台渲染完成后 tick 重组自动换新图并覆盖写盘
             val bmp = remember(key, tick) { WebTemplateRenderer.current(key) }
@@ -383,7 +396,7 @@ private fun TemplateThumb(template: WatermarkTemplate, modifier: Modifier) {
             LaunchedEffect(key) {
                 if (WebTemplateRenderer.current(key) == null) {
                     WebTemplateRenderer.warmAsync(
-                        context, key, template, fakeState, SAMPLE_DYNAMIC, webWidth,
+                        context, key, template, fakeState, sample, webWidth,
                         diskThumbId = template.id,
                     )
                 }
@@ -409,8 +422,8 @@ private fun TemplateThumb(template: WatermarkTemplate, modifier: Modifier) {
                 }
             }
         } else {
-            val block = remember(fakeState, widthPx) {
-                WatermarkRenderer.render(fakeState, widthPx, SAMPLE_DYNAMIC)
+            val block = remember(fakeState, widthPx, dateOnly) {
+                WatermarkRenderer.render(fakeState, widthPx, sample)
             }
             // 块按真实 maxWidthRatio 渲染（形状/换行与成片一致），显示时 Fit 等比放大到
             // 贴满窗格可用边并居中：横向块贴宽、纵向块贴高，只放大不变形（用户拍板 2026-10-14）

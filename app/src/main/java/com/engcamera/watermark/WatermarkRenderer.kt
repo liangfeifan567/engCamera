@@ -624,11 +624,19 @@ object WatermarkRenderer {
      * DATETIME 字段原文本（手动值优先，空则动态值）。
      * 「只显示日期」开关打开时在这里统一截断：打卡/巡逻/马克系列的大字时间与日期行、
      * 解析用的 TimeParts、以及解析失败时的兜底文本全部同源，预览/拍照/录像一致。
-     * 注意：截断只发生在显示层，动态值仍是完整时间，录像跨天日期会照常跳变。
+     *
+     * 只显示日期时**忽略手动定格值**、强制取 dynamic.time：定格值是某一时刻的完整时间，
+     * 用它截出来的日期会一直停在定格当天（用户反馈 2026-12-06：隔天日期不变）。
+     * dynamic.time 由 ViewModel 每秒刷新、录像逐帧取当前时间，日期因此会随天跳变；
+     * 截断只发生在显示层，关掉开关后原有定格值照常生效。
      */
     private fun timeRawOf(state: WatermarkState, dynamic: DynamicValues): String {
         val f = state.fields.firstOrNull { it.type == FieldType.DATETIME }
-        val raw = f?.value?.ifBlank { dynamic.time } ?: dynamic.time
+        val raw = if (state.style.dateOnly) {
+            dynamic.time.ifBlank { f?.value.orEmpty() }
+        } else {
+            f?.value?.ifBlank { dynamic.time } ?: dynamic.time
+        }
         return if (state.style.dateOnly) dateOnlyText(raw) else raw
     }
 
@@ -2745,12 +2753,14 @@ object WatermarkRenderer {
 /** 记录点光晕色：同 RGB、35% 透明 */
 private fun recColorGlow(rec: Int): Int = (rec and 0x00FFFFFF) or (0x59 shl 24)
 
-    /** 字段当前显示文本：位置/时间标签有值（手动编辑）则优先生效，空则用拍照瞬间动态值。 */
+    /** 字段当前显示文本：位置/时间标签有值（手动编辑）则优先生效，空则用拍照瞬间动态值。
+     *  例外：「只显示日期」下时间强制取 dynamic.time（见 timeRawOf 注释），
+     *  否则手动定格值会让日期停在定格当天、跨天不跳变。 */
     private fun displayText(f: WatermarkField, dynamic: DynamicValues, style: WatermarkStyle): String {
         val text = when (f.type) {
             FieldType.DATETIME -> {
-                val raw = f.value.ifBlank { dynamic.time }
-                // 「只显示日期」开关：自动值与手动定格值同规则（原生普通行布局）
+                // 「只显示日期」强制用动态时间，忽略手动定格值（原生普通行布局）
+                val raw = if (style.dateOnly) dynamic.time.ifBlank { f.value } else f.value.ifBlank { dynamic.time }
                 if (style.dateOnly) dateOnlyText(raw) else raw
             }
             FieldType.LOCATION -> f.value.ifBlank {

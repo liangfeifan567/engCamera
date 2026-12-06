@@ -111,8 +111,9 @@ private val EN_DICT: Map<String, String> = mapOf(
     "数值（纯数字，每次拍照保存后自动 +1）" to "Value (digits only, +1 after each shot)",
     "时间（留空 = 拍照时自动填写当前时间）" to "Time (empty = auto at capture)",
     "只显示日期" to "Date only",
-    "开启后时间字段只显示日期，不显示时分秒；预览、成片、录像与手动填写同样生效" to
-        "Show only the date in the time field (no clock time). Applies to preview, photos, videos and custom values",
+    "开启后只显示日期，日期始终跟随拍摄当天；此模式下手动定格时间不生效" to
+        "Show only the date, always following the current day; manual time freeze is ignored in this mode",
+    "时间（只显示日期，自动跟随当天）" to "Time (date only, follows the current day)",
     "位置（留空 = 拍照时自动定位）" to "Location (empty = auto locate)",
     "天气（留空 = 拍照时自动获取）" to "Weather (empty = auto fetch)",
     "天气 Emoji（如 ☀️ 晴 26℃）" to "Weather emoji (e.g. ☀️ Fair 26℃)",

@@ -38,8 +38,9 @@ object TemplateHtml {
     ): String {
         val text = when (f.type) {
             FieldType.DATETIME -> {
-                val raw = f.value.ifBlank { dynamic.time }
-                // 「只显示日期」开关：与原生渲染同规则（自动值与手动定格值都截断）
+                // 与原生渲染同规则：只显示日期时强制取动态时间，手动定格值会把日期
+                // 停在定格当天（用户反馈 2026-12-06）
+                val raw = if (dateOnly) dynamic.time.ifBlank { f.value } else f.value.ifBlank { dynamic.time }
                 if (dateOnly) dateOnlyText(raw) else raw
             }
             FieldType.LOCATION -> f.value.ifBlank {
